@@ -179,7 +179,13 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const isPreview = pathname.startsWith("/admin/preview") && process.env.NODE_ENV !== "production";
   const { user, loading } = useAuth();
   const [adminSession, setAdminSession] = useState<{ authenticated: boolean; user?: { email: string; role: string; name?: string } } | null>(null);
-  const [healthStatus, setHealthStatus] = useState<{ online: boolean; dataSource?: string; databaseStatus?: string } | null>(null);
+  const [healthStatus, setHealthStatus] = useState<{
+    online: boolean;
+    url?: string;
+    statusText?: string;
+    dataSource?: string;
+    databaseStatus?: string;
+  } | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [open, setOpen] = useState(false);
   const touchStartXRef = useRef<number | null>(null);
@@ -266,7 +272,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [isPreview]);
+  }, [isPreview, loading, user?.role]);
 
   // Allow preview routes without authentication block
   if (!isPreview) {
@@ -349,7 +355,11 @@ export default function AdminShell({ children }: { children: ReactNode }) {
           <div className="flex items-center justify-between border-b border-rose-500/40 bg-rose-950/60 px-3 sm:px-4 py-1.5 text-xs text-rose-300 flex-col sm:flex-row items-start sm:items-center gap-1.5 shrink-0">
             <span className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
-              <span>BACKEND SERVICE UNREACHABLE: Ensure Ricoz MFG Express server is running on port 5000.</span>
+              <span>
+                BACKEND SERVICE UNREACHABLE
+                {healthStatus.url ? ` (${healthStatus.url})` : ""}:{" "}
+                {healthStatus.statusText || "Verify backend server is running and reachable."}
+              </span>
             </span>
             <span className="rounded bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-200">
               OFFLINE

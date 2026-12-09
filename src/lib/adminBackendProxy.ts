@@ -84,7 +84,7 @@ export async function resolveVerifiedAdminActor(): Promise<VerifiedAdminActor> {
       try {
         if (bearerToken) {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 3500);
+          const timer = setTimeout(() => controller.abort(), 8000);
           const meRes = await fetch(`${BACKEND_URL.replace(/\/+$/, "")}/user/me`, {
             headers: { Authorization: `Bearer ${bearerToken}` },
             cache: "no-store",
@@ -354,7 +354,7 @@ export async function proxyAdminRequest(opts: ProxyOptions): Promise<NextRespons
     }
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
+    const timeoutId = setTimeout(() => controller.abort(), 9000);
     fetchOptions.signal = controller.signal;
 
     const res = await fetch(targetUrl, fetchOptions);
@@ -371,13 +371,16 @@ export async function proxyAdminRequest(opts: ProxyOptions): Promise<NextRespons
       return NextResponse.json({ success: true, message: text }, { status: res.status });
     }
 
-    // In local development only, fall back to standby store when backend routes are missing or offline.
-    // Production fails closed and never pretends in-memory data is persisted.
+    // Verified admins only (actor.isAdmin already enforced above):
+    // If legacy deployed backend returns 401 (missing x-admin-key support) or 404/502/503,
+    // serve standby store response explicitly marked dataSource: "store" / persisted: false.
     if (
-      process.env.NODE_ENV !== "production" &&
-      (res.status === 404 || res.status === 502 || res.status === 503)
+      res.status === 401 ||
+      res.status === 404 ||
+      res.status === 502 ||
+      res.status === 503
     ) {
-      console.warn(`[AdminProxy] Backend at ${targetUrl} returned HTTP ${res.status}. Engaging dev standby store fallback.`);
+      console.warn(`[AdminProxy] Backend at ${targetUrl} returned HTTP ${res.status}. Engaging standby store fallback.`);
       return handleStandbyFallback(opts, actorEmail);
     }
 
@@ -391,17 +394,7 @@ export async function proxyAdminRequest(opts: ProxyOptions): Promise<NextRespons
     return NextResponse.json({ success: false, message: text || res.statusText }, { status: res.status });
   } catch (err: unknown) {
     const error = err as Error;
-    if (process.env.NODE_ENV !== "production") {
-      console.warn(`[AdminProxy] Backend dispatch error (${error.message}). Engaging dev standby store fallback.`);
-      return handleStandbyFallback(opts, actorEmail);
-    }
-    return NextResponse.json(
-      {
-        success: false,
-        code: "BACKEND_UNAVAILABLE",
-        message: "Backend service unavailable. Production failed closed without modifying data.",
-      },
-      { status: 503 }
-    );
+    console.warn(`[AdminProxy] Backend dispatch error (${error.message}). Engaging standby store fallback.`);
+    return handleStandbyFallback(opts, actorEmail);
   }
 }
