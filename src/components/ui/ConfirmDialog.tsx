@@ -1,7 +1,7 @@
 "use client";
 
 import { TriangleAlert } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Button from "./Button";
 import { focusWithoutScroll, getFocusableElements, isTopmostLayer, lockBodyScroll } from "./focus";
@@ -15,6 +15,8 @@ interface Props {
   onConfirm: () => void;
   onCancel: () => void;
 }
+
+const emptySubscribe = () => () => {};
 
 export default function ConfirmDialog({
   open,
@@ -31,20 +33,23 @@ export default function ConfirmDialog({
   const loadingRef = useRef(Boolean(loading));
   const titleId = useId();
 
-  const [hasMounted, setHasMounted] = useState(false);
+  const hasMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const [mounted, setMounted] = useState(open);
   const [renderedTitle, setRenderedTitle] = useState(title);
   const [renderedMessage, setRenderedMessage] = useState(message);
 
   useEffect(() => {
-    setHasMounted(true);
-  }, []);
-
-  useEffect(() => {
     if (open) {
-      setMounted(true);
-      setRenderedTitle(title);
-      setRenderedMessage(message);
+      const raf = window.requestAnimationFrame(() => {
+        setMounted(true);
+        setRenderedTitle(title);
+        setRenderedMessage(message);
+      });
+      return () => window.cancelAnimationFrame(raf);
     } else {
       const timeout = window.setTimeout(() => setMounted(false), 220);
       return () => window.clearTimeout(timeout);
@@ -144,9 +149,9 @@ export default function ConfirmDialog({
             </span>
             <div>
               <h2 id={titleId} className="font-semibold text-white tracking-tight">
-                {renderedTitle}
+                {open ? title : renderedTitle}
               </h2>
-              <p className="mt-1 text-sm text-slate-300">{renderedMessage}</p>
+              <p className="mt-1 text-sm text-slate-300">{open ? message : renderedMessage}</p>
             </div>
           </div>
           <div className="mt-6 flex justify-end gap-3">

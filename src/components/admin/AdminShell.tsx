@@ -17,7 +17,7 @@ const hasClerkKey = Boolean(
 
 function Nav({ onNavigate, adminUser }: { onNavigate?: () => void; adminUser?: { email: string; role: string; name?: string } | null }) {
   const pathname = usePathname();
-  const isPreview = pathname.startsWith("/admin/preview");
+  const isPreview = pathname.startsWith("/admin/preview") && process.env.NODE_ENV !== "production";
   const { user } = useAuth();
 
   // Resolve display identity with guaranteed high contrast
@@ -176,7 +176,7 @@ function Nav({ onNavigate, adminUser }: { onNavigate?: () => void; adminUser?: {
 
 export default function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const isPreview = pathname.startsWith("/admin/preview");
+  const isPreview = pathname.startsWith("/admin/preview") && process.env.NODE_ENV !== "production";
   const { user, loading } = useAuth();
   const [adminSession, setAdminSession] = useState<{ authenticated: boolean; user?: { email: string; role: string; name?: string } } | null>(null);
   const [healthStatus, setHealthStatus] = useState<{ online: boolean; dataSource?: string; databaseStatus?: string } | null>(null);
@@ -241,8 +241,12 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     if (isPreview) {
-      setCheckingSession(false);
-      return;
+      Promise.resolve().then(() => {
+        if (active) setCheckingSession(false);
+      });
+      return () => {
+        active = false;
+      };
     }
     Promise.allSettled([adminService.checkSession(), adminService.checkHealth()])
       .then(([sessionResult, healthResult]) => {

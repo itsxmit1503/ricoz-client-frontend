@@ -46,6 +46,12 @@ export default function LandingNav() {
             Capabilities
           </Link>
           <Link
+            href="#onboarding"
+            className="transition hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-400 rounded py-1 px-1.5"
+          >
+            Onboarding
+          </Link>
+          <Link
             href="#modules"
             className="transition hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-400 rounded py-1 px-1.5"
           >
@@ -113,6 +119,13 @@ export default function LandingNav() {
               className="py-1 hover:text-white"
             >
               Capabilities
+            </Link>
+            <Link
+              href="#onboarding"
+              onClick={() => setMobileMenuOpen(false)}
+              className="py-1 hover:text-white"
+            >
+              Onboarding Tour
             </Link>
             <Link
               href="#modules"

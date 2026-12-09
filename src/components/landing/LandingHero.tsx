@@ -7,7 +7,7 @@ import {
   Cpu,
   Factory,
   Gauge,
-  Layers,
+  Play,
   ShieldCheck,
   Wrench,
   Zap,
@@ -95,11 +95,11 @@ export default function LandingHero() {
               </Link>
 
               <a
-                href="#capabilities"
-                className="ui-pressable inline-flex items-center gap-1.5 text-sm font-semibold text-slate-400 hover:text-slate-100 px-3 py-2 transition"
+                href="#onboarding"
+                className="ui-pressable inline-flex items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-500/10 px-4 py-3.5 text-sm font-semibold text-blue-300 hover:border-blue-400/60 hover:bg-blue-500/15 hover:text-white transition duration-150"
               >
-                <span>Explore Workstations</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span>Onboarding Tour</span>
               </a>
             </div>
           </div>

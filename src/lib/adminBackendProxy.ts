@@ -2,19 +2,123 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { ADMIN_COOKIE_NAME, verifyAdminSessionToken } from "./adminSession";
-import { adminFallbackStore } from "./adminBackendStore";
+import { adminFallbackStore, type PlantSettingsRecord } from "./adminBackendStore";
 
 export const BACKEND_URL =
   process.env.BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000";
 
-const ADMIN_SECRET =
-  process.env.ADMIN_SESSION_SECRET || "ricoz-admin-secret-2026";
+export function getAdminBackendSecret(): string | null {
+  const configured = process.env.ADMIN_SESSION_SECRET?.trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === "production") return null;
+  return "ricoz-admin-secret-2026";
+}
 
-export interface ProxyOptions {
+interface ProxyOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
   body?: unknown;
   params?: Record<string, string | number | undefined>;
+}
+
+export interface VerifiedAdminActor {
+  isAuthenticated: boolean;
+  isAdmin: boolean;
+  actorEmail: string;
+  role: string;
+  name?: string;
+  createdAt?: number;
+  expiresAt?: number;
+}
+
+/**
+ * Verifies administrative authority via signed admin session cookie OR Clerk user
+ * whose trusted publicMetadata.role === "admin" or backend /user/me role === "admin".
+ * Never trusts client-writable unsafeMetadata and never defaults unknown roles to "admin".
+ */
+export async function resolveVerifiedAdminActor(): Promise<VerifiedAdminActor> {
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
+    const session = await verifyAdminSessionToken(token);
+    if (session && session.role === "admin") {
+      return {
+        isAuthenticated: true,
+        isAdmin: true,
+        actorEmail: session.email,
+        role: "admin",
+        createdAt: session.createdAt,
+        expiresAt: session.exp,
+      };
+    }
+  } catch {
+    // Cookie read failure
+  }
+
+  try {
+    const clerkAuth = await auth();
+    if (clerkAuth?.userId) {
+      const user = await currentUser();
+      const primaryEmail =
+        user?.emailAddresses?.[0]?.emailAddress || `${clerkAuth.userId}@clerk.user`;
+      const name = `${user?.firstName || ""} ${user?.lastName || ""}`.trim() || undefined;
+      const publicRole =
+        typeof user?.publicMetadata?.role === "string" ? user.publicMetadata.role : null;
+
+      if (publicRole === "admin") {
+        return {
+          isAuthenticated: true,
+          isAdmin: true,
+          actorEmail: primaryEmail,
+          role: "admin",
+          name,
+        };
+      }
+
+      let backendRole: string | null = null;
+      try {
+        const bearerToken = await clerkAuth.getToken();
+        if (bearerToken) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 3500);
+          const meRes = await fetch(`${BACKEND_URL.replace(/\/+$/, "")}/user/me`, {
+            headers: { Authorization: `Bearer ${bearerToken}` },
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          clearTimeout(timer);
+          if (meRes.ok) {
+            const meData = (await meRes.json().catch(() => null)) as {
+              user?: { role?: string; email?: string; name?: string };
+            } | null;
+            if (typeof meData?.user?.role === "string") {
+              backendRole = meData.user.role;
+            }
+          }
+        }
+      } catch {
+        // Backend lookup unreachable; fall through safely without elevating privileges
+      }
+
+      const verifiedRole = backendRole || publicRole || "user";
+      return {
+        isAuthenticated: true,
+        isAdmin: verifiedRole === "admin",
+        actorEmail: primaryEmail,
+        role: verifiedRole,
+        name,
+      };
+    }
+  } catch {
+    // Clerk unavailable
+  }
+
+  return {
+    isAuthenticated: false,
+    isAdmin: false,
+    actorEmail: "",
+    role: "guest",
+  };
 }
 
 function handleStandbyFallback(opts: ProxyOptions, actorEmail: string): NextResponse {
@@ -131,7 +235,11 @@ function handleStandbyFallback(opts: ProxyOptions, actorEmail: string): NextResp
   // 5. Settings
   if (normPath === "admin/settings" || normPath === "settings") {
     if (method === "PUT") {
-      const updated = adminFallbackStore.updateSettings(opts.body as any);
+      const updated = adminFallbackStore.updateSettings(
+        (opts.body && typeof opts.body === "object"
+          ? opts.body
+          : {}) as Partial<PlantSettingsRecord>
+      );
       return NextResponse.json({ success: true, settings: updated, dataSource: "store" });
     }
     return NextResponse.json({ success: true, settings: adminFallbackStore.getSettings(), dataSource: "store" });
@@ -141,42 +249,15 @@ function handleStandbyFallback(opts: ProxyOptions, actorEmail: string): NextResp
 }
 
 /**
- * Validates the admin session from cookies or Clerk authentication,
+ * Validates the admin session from cookies or verified Clerk admin role,
  * and proxies the request to the Ricoz MFG backend.
- * Falls back gracefully to resilient standby memory store if backend returns 401/404/5xx or is unreachable.
+ * Falls back gracefully to resilient standby memory store if backend returns 404/5xx or is unreachable in dev.
  */
 export async function proxyAdminRequest(opts: ProxyOptions): Promise<NextResponse> {
-  // 1. Session verification: Support either HttpOnly admin cookie or Clerk authentication
-  let actorEmail = "admin@ricoz.mfg";
-  let isAuthenticated = false;
+  // 1. Session & Role verification
+  const actor = await resolveVerifiedAdminActor();
 
-  try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
-    const session = await verifyAdminSessionToken(token);
-    if (session) {
-      isAuthenticated = true;
-      actorEmail = session.email;
-    }
-  } catch {
-    // Cookie read error
-  }
-
-  if (!isAuthenticated) {
-    try {
-      const clerkAuth = await auth();
-      if (clerkAuth?.userId) {
-        isAuthenticated = true;
-        const user = await currentUser();
-        actorEmail = user?.emailAddresses?.[0]?.emailAddress || `${clerkAuth.userId}@clerk.user`;
-      }
-    } catch {
-      // Clerk not configured or outside Clerk context
-    }
-  }
-
-  // In development, allow local admin preview even without credentials
-  if (!isAuthenticated && process.env.NODE_ENV === "production") {
+  if (!actor.isAuthenticated) {
     return NextResponse.json(
       {
         success: false,
@@ -184,6 +265,30 @@ export async function proxyAdminRequest(opts: ProxyOptions): Promise<NextRespons
         message: "Administrative session required. Please authenticate at /admin/login.",
       },
       { status: 401 }
+    );
+  }
+
+  if (!actor.isAdmin) {
+    return NextResponse.json(
+      {
+        success: false,
+        code: "FORBIDDEN",
+        message: "Administrator role is required to access this resource.",
+      },
+      { status: 403 }
+    );
+  }
+
+  const actorEmail = actor.actorEmail || "admin@ricoz.mfg";
+  const adminSecret = getAdminBackendSecret();
+  if (!adminSecret) {
+    return NextResponse.json(
+      {
+        success: false,
+        code: "MISCONFIGURED",
+        message: "ADMIN_SESSION_SECRET is not configured in production environment.",
+      },
+      { status: 503 }
     );
   }
 
@@ -208,7 +313,7 @@ export async function proxyAdminRequest(opts: ProxyOptions): Promise<NextRespons
       method: opts.method || "GET",
       headers: {
         "Content-Type": "application/json",
-        "x-admin-key": ADMIN_SECRET,
+        "x-admin-key": adminSecret,
         "x-actor-email": actorEmail,
       },
       cache: "no-store",
@@ -236,19 +341,13 @@ export async function proxyAdminRequest(opts: ProxyOptions): Promise<NextRespons
       return NextResponse.json({ success: true, message: text }, { status: res.status });
     }
 
-    // If remote backend returns:
-    // 401: legacy server missing x-admin-key support
-    // 404: route not implemented on deployed remote backend
-    // 500/502/503: server errors or service unavailable
-    // -> Seamlessly engage resilient standby store fallback
+    // In local development only, fall back to standby store when backend routes are missing or offline.
+    // Production fails closed and never pretends in-memory data is persisted.
     if (
-      res.status === 401 ||
-      res.status === 404 ||
-      res.status === 500 ||
-      res.status === 502 ||
-      res.status === 503
+      process.env.NODE_ENV !== "production" &&
+      (res.status === 404 || res.status === 502 || res.status === 503)
     ) {
-      console.warn(`[AdminProxy] Remote backend at ${targetUrl} returned HTTP ${res.status}. Engaging standby store fallback.`);
+      console.warn(`[AdminProxy] Backend at ${targetUrl} returned HTTP ${res.status}. Engaging dev standby store fallback.`);
       return handleStandbyFallback(opts, actorEmail);
     }
 
@@ -262,7 +361,17 @@ export async function proxyAdminRequest(opts: ProxyOptions): Promise<NextRespons
     return NextResponse.json({ success: false, message: text || res.statusText }, { status: res.status });
   } catch (err: unknown) {
     const error = err as Error;
-    console.warn(`[AdminProxy] Backend dispatch error (${error.message}). Engaging standby store fallback.`);
-    return handleStandbyFallback(opts, actorEmail);
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(`[AdminProxy] Backend dispatch error (${error.message}). Engaging dev standby store fallback.`);
+      return handleStandbyFallback(opts, actorEmail);
+    }
+    return NextResponse.json(
+      {
+        success: false,
+        code: "BACKEND_UNAVAILABLE",
+        message: "Backend service unavailable. Production failed closed without modifying data.",
+      },
+      { status: 503 }
+    );
   }
 }

@@ -51,8 +51,15 @@ export default function AdminSettingsPage() {
   };
 
   useEffect(() => {
-    checkConnectivity();
-    loadSettings();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      void checkConnectivity();
+      void loadSettings();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSaveProfile = async (e: React.FormEvent) => {

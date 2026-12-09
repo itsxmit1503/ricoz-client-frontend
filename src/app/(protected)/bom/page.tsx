@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Network, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { ChevronRight, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import BomForm, { bomToForm, emptyBomForm } from "@/components/bom/BomForm";

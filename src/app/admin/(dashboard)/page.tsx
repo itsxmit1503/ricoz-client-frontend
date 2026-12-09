@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Server,
   ShieldCheck,
-  UserCheck,
   Users,
   XCircle,
 } from "lucide-react";
@@ -83,12 +82,17 @@ export default function AdminOverviewPage() {
   };
 
   useEffect(() => {
-    loadData();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadData();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const totalUsers = stats?.totalUsers ?? (users !== null ? users.length : null);
   const adminUsers = stats?.adminUsers ?? (users !== null ? users.filter((u) => u.role === "admin").length : null);
-  const verifiedUsers = stats?.verifiedUsers ?? (users !== null ? users.filter((u) => u.isemailVerified).length : null);
 
   return (
     <div className="space-y-8">
@@ -325,7 +329,9 @@ export default function AdminOverviewPage() {
                   {recentLogs.map((log) => (
                     <tr key={log._id} className="hover:bg-[#0c111e]">
                       <td className="px-3.5 py-2.5 text-slate-300 text-[11px] whitespace-nowrap">
-                        {new Date(log.timestamp || (log as any).createdAt || Date.now()).toLocaleTimeString()}
+                        {log.timestamp || log.createdAt
+                          ? new Date((log.timestamp || log.createdAt) as string).toLocaleTimeString()
+                          : "—"}
                       </td>
                       <td className="px-3.5 py-2.5 text-white font-semibold truncate max-w-[140px]">
                         {log.actorEmail}

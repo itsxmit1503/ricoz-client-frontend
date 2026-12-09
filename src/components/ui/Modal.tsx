@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   focusWithoutScroll,
@@ -18,6 +18,8 @@ interface Props {
   wide?: boolean;
 }
 
+const emptySubscribe = () => () => {};
+
 export default function Modal({ open, title, onClose, children, wide = false }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -25,22 +27,25 @@ export default function Modal({ open, title, onClose, children, wide = false }: 
   const onCloseRef = useRef(onClose);
   const titleId = useId();
 
-  // Track client hydration for portal
-  const [hasMounted, setHasMounted] = useState(false);
+  // Track client hydration cleanly without effect-induced cascading renders
+  const hasMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   // Keep modal in DOM during exit animation (220ms)
   const [mounted, setMounted] = useState(open);
   const [renderedChildren, setRenderedChildren] = useState<ReactNode>(children);
   const [renderedTitle, setRenderedTitle] = useState(title);
 
   useEffect(() => {
-    setHasMounted(true);
-  }, []);
-
-  useEffect(() => {
     if (open) {
-      setMounted(true);
-      setRenderedChildren(children);
-      setRenderedTitle(title);
+      const raf = window.requestAnimationFrame(() => {
+        setMounted(true);
+        setRenderedChildren(children);
+        setRenderedTitle(title);
+      });
+      return () => window.cancelAnimationFrame(raf);
     } else {
       const timeout = window.setTimeout(() => setMounted(false), 220);
       return () => window.clearTimeout(timeout);
@@ -133,7 +138,7 @@ export default function Modal({ open, title, onClose, children, wide = false }: 
           {/* Header - Fixed & sticky, permanently visible with Title and Close button */}
           <div className="shrink-0 flex items-center justify-between border-b border-slate-800/80 px-4 sm:px-6 py-3.5 sm:py-4 bg-[#090d16]">
             <h2 id={titleId} className="text-base font-semibold text-white tracking-tight">
-              {renderedTitle}
+              {open ? title : renderedTitle}
             </h2>
             <button
               ref={closeButtonRef}
@@ -148,7 +153,7 @@ export default function Modal({ open, title, onClose, children, wide = false }: 
 
           {/* Form Content - Smooth internal scrolling */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 theme-scrollbar">
-            {renderedChildren}
+            {open ? children : renderedChildren}
           </div>
         </div>
       </div>

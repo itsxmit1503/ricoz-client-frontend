@@ -7,13 +7,18 @@ export async function POST() {
     const cookieStore = await cookies();
     cookieStore.delete(ADMIN_COOKIE_NAME);
 
-    const response = NextResponse.json({
-      success: true,
-      message: "Admin session cleared successfully.",
-    });
+    const response = NextResponse.json(
+      {
+        success: true,
+        message: "Admin session cleared successfully.",
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
 
     response.cookies.set(ADMIN_COOKIE_NAME, "", {
       httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
       path: "/",
       maxAge: 0,
       expires: new Date(0),

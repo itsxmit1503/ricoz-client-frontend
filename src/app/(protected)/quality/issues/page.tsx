@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Plus, RefreshCw, Search, ShieldAlert, Trash2 } from "lucide-react";
+import { Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";

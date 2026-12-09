@@ -24,13 +24,17 @@ export default function AdminLoginPage() {
       </div>
 
       <div className="relative z-10 mt-6 flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-center">
-        <Link
-          href="/admin/preview"
-          className="text-xs font-semibold text-amber-400 hover:text-amber-300 transition"
-        >
-          Explore UI Design Preview →
-        </Link>
-        <span className="text-slate-700 hidden sm:inline">•</span>
+        {process.env.NODE_ENV !== "production" && (
+          <>
+            <Link
+              href="/admin/preview"
+              className="text-xs font-semibold text-amber-400 hover:text-amber-300 transition"
+            >
+              Explore UI Design Preview →
+            </Link>
+            <span className="text-slate-700 hidden sm:inline">•</span>
+          </>
+        )}
         <Link href="/" className="text-xs text-slate-400 hover:text-slate-200 transition">
           ← Return to Ricoz
         </Link>

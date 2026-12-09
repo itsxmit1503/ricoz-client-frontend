@@ -51,7 +51,7 @@ export default function Input({
           onClick={(e) => {
             if (type === "date" && "showPicker" in e.currentTarget) {
               try {
-                (e.currentTarget as any).showPicker();
+                (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
               } catch {
                 // showPicker fallback
               }

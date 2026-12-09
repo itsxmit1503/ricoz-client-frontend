@@ -4,6 +4,7 @@ import LandingFooter from "@/components/landing/LandingFooter";
 import LandingHero from "@/components/landing/LandingHero";
 import LandingModules from "@/components/landing/LandingModules";
 import LandingNav from "@/components/landing/LandingNav";
+import LandingOnboardingVideo from "@/components/landing/LandingOnboardingVideo";
 import LandingWorkflow from "@/components/landing/LandingWorkflow";
 
 export default function Home() {
@@ -12,6 +13,7 @@ export default function Home() {
       <LandingNav />
       <main>
         <LandingHero />
+        <LandingOnboardingVideo />
         <LandingModules />
         <LandingWorkflow />
       </main>

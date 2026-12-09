@@ -111,7 +111,13 @@ export default function AdminRolesPage() {
   };
 
   useEffect(() => {
-    loadUsers();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadUsers();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const getRoleCount = (roleId: string) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Cpu, Plus, RefreshCw, Search, Wrench } from "lucide-react";
+import { Plus, RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";

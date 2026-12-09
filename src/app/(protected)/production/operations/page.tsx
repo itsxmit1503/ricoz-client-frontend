@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, CirclePlay, Pause, Pencil, Plus, RefreshCw, Search, SquareCheckBig } from "lucide-react";
+import { CirclePlay, Pause, Pencil, Plus, RefreshCw, Search, SquareCheckBig } from "lucide-react";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import OperationForm, {

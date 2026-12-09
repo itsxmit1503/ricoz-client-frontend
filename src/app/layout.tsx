@@ -19,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen antialiased bg-slate-950 text-slate-100 theme-scrollbar font-sans">
         <ClerkProvider
           publishableKey={clerkPublishableKey}
-          appearance={dark as any}
+          appearance={{ theme: dark }}
         >
           {children}
         </ClerkProvider>

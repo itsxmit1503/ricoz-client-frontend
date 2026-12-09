@@ -7,9 +7,9 @@ export async function PATCH(
 ) {
   const { id } = await context.params;
 
-  let body: any;
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    body = (await req.json()) as Record<string, unknown>;
   } catch {
     return NextResponse.json(
       { success: false, message: "Invalid request payload. Expected JSON body." },

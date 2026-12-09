@@ -50,8 +50,24 @@ export async function POST(request: Request) {
 
     // 3. Verify against development environment credentials
     const expected = getAdminDevCredentials();
+    if (!expected) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Development admin credentials are not configured in this environment.",
+        },
+        { status: 403 }
+      );
+    }
 
-    if (email !== expected.email || password !== expected.password) {
+    const emailMatch = email === expected.email;
+    let passwordDiff = password.length ^ expected.password.length;
+    const maxLen = Math.max(password.length, expected.password.length);
+    for (let i = 0; i < maxLen; i++) {
+      passwordDiff |= (password.charCodeAt(i) || 0) ^ (expected.password.charCodeAt(i) || 0);
+    }
+
+    if (!emailMatch || passwordDiff !== 0) {
       return NextResponse.json(
         {
           success: false,

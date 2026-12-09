@@ -26,7 +26,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (drawerOpen) {
-      setDrawerMounted(true);
+      const raf = window.requestAnimationFrame(() => setDrawerMounted(true));
+      return () => window.cancelAnimationFrame(raf);
     } else {
       const timer = window.setTimeout(() => setDrawerMounted(false), 240);
       return () => window.clearTimeout(timer);

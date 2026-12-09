@@ -92,7 +92,13 @@ export default function AdminMasterDataPage() {
 };
 
   useEffect(() => {
-    loadAllRegistries();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadAllRegistries();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (

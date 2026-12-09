@@ -63,7 +63,13 @@ export default function AdminUsersPage() {
   };
 
   useEffect(() => {
-    fetchUsers();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchUsers();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filteredUsers = useMemo(() => {

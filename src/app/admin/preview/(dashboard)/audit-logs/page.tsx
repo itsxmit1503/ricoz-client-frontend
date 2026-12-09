@@ -1,10 +1,7 @@
 "use client";
 
-import { AlertCircle, History, ShieldAlert, Terminal, UserCheck } from "lucide-react";
-import toast from "react-hot-toast";
+import { AlertCircle, History } from "lucide-react";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
-import AdminStatusBadge from "@/components/admin/AdminStatusBadge";
-import Button from "@/components/ui/Button";
 
 interface SyntheticAuditEvent {
   id: string;

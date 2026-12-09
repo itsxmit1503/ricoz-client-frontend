@@ -2,7 +2,6 @@
 
 import {
   Boxes,
-  Package,
   Pencil,
   Plus,
   RefreshCw,

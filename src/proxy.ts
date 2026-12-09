@@ -1,5 +1,6 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextRequest, type NextFetchEvent } from "next/server";
+import { ADMIN_COOKIE_NAME, verifyAdminSessionToken } from "@/lib/adminSession";
 
 const hasClerkKey = Boolean(
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY &&
@@ -11,8 +12,11 @@ const clerkHandler = hasClerkKey
       const { isAuthenticated } = await auth();
       const pathname = req.nextUrl.pathname;
 
-      // 1. Public UI Preview routes for design inspection
+      // 1. UI Preview routes are strictly restricted to non-production development environments
       if (pathname === "/admin/preview" || pathname.startsWith("/admin/preview/")) {
+        if (process.env.NODE_ENV === "production") {
+          return NextResponse.redirect(new URL("/admin/login", req.url));
+        }
         return NextResponse.next();
       }
 
@@ -21,11 +25,12 @@ const clerkHandler = hasClerkKey
         return NextResponse.redirect(new URL("/dashboard", req.url));
       }
 
-      // 3. Authenticated admin opening admin login -> admin dashboard
-      const hasAdminSession = Boolean(req.cookies.get("ricoz_admin_session")?.value);
-      const hasAdminAccess = isAuthenticated || hasAdminSession;
+      // 3. Verify cryptographic HMAC signature on admin session cookie
+      const adminToken = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
+      const verifiedAdminSession = await verifyAdminSessionToken(adminToken);
+      const hasValidAdminCookie = Boolean(verifiedAdminSession);
 
-      if (pathname.startsWith("/admin/login") && hasAdminAccess) {
+      if (pathname.startsWith("/admin/login") && hasValidAdminCookie) {
         return NextResponse.redirect(new URL("/admin", req.url));
       }
 
@@ -47,11 +52,12 @@ const clerkHandler = hasClerkKey
         return NextResponse.redirect(new URL("/login", req.url));
       }
 
-      // 5. Admin panel protection (permits Clerk auth OR valid admin session cookie)
+      // 5. Admin panel protection (permits verified HMAC admin cookie OR signed-in Clerk SSO verified by AdminShell/API)
       if (
         pathname.startsWith("/admin") &&
         !pathname.startsWith("/admin/login") &&
-        !hasAdminAccess
+        !hasValidAdminCookie &&
+        !isAuthenticated
       ) {
         return NextResponse.redirect(new URL("/admin/login", req.url));
       }
@@ -60,11 +66,37 @@ const clerkHandler = hasClerkKey
     })
   : null;
 
-export default function middleware(req: NextRequest, evt: NextFetchEvent) {
-  if (!clerkHandler) {
+export default async function middleware(req: NextRequest, evt: NextFetchEvent) {
+  const pathname = req.nextUrl.pathname;
+
+  // Always enforce production gating on UI preview routes regardless of Clerk configuration
+  if (pathname === "/admin/preview" || pathname.startsWith("/admin/preview/")) {
+    if (process.env.NODE_ENV === "production") {
+      return NextResponse.redirect(new URL("/admin/login", req.url));
+    }
     return NextResponse.next();
   }
-  return (clerkHandler as any)(req, evt);
+
+  if (!clerkHandler) {
+    // Even if Clerk keys are absent, enforce HMAC admin cookie protection on /admin/*
+    const adminToken = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
+    const verifiedAdminSession = await verifyAdminSessionToken(adminToken);
+    const hasValidAdminCookie = Boolean(verifiedAdminSession);
+
+    if (pathname.startsWith("/admin/login") && hasValidAdminCookie) {
+      return NextResponse.redirect(new URL("/admin", req.url));
+    }
+    if (
+      pathname.startsWith("/admin") &&
+      !pathname.startsWith("/admin/login") &&
+      !hasValidAdminCookie
+    ) {
+      return NextResponse.redirect(new URL("/admin/login", req.url));
+    }
+    return NextResponse.next();
+  }
+
+  return clerkHandler(req, evt);
 }
 
 export const config = {

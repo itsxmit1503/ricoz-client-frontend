@@ -1,11 +1,8 @@
 import {
   ArrowRight,
-  Boxes,
   Cpu,
   Layers,
-  Network,
   ShieldCheck,
-  Truck,
   Wrench,
 } from "lucide-react";
 import Link from "next/link";

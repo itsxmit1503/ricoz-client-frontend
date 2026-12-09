@@ -41,7 +41,7 @@ export interface AuditLogRecord {
   outcome: "SUCCESS" | "FAILURE" | "WARNING";
   ipAddress?: string;
   details?: string;
-  metadata?: any;
+  metadata?: Record<string, unknown> | string;
   createdAt?: string;
 }
 
@@ -53,7 +53,7 @@ export interface AuditLogPage {
   dataSource?: string;
 }
 
-export interface OrgSettings {
+interface OrgSettings {
   plantName: string;
   plantCode: string;
   contactEmail: string;
@@ -66,16 +66,17 @@ export interface OrgSettings {
   updatedAt?: string;
 }
 
-export interface MasterDataCounts {
+interface MasterDataCounts {
   products: number;
   machines: number;
   inventory: number;
   suppliers: number;
 }
 
-export interface MasterDataResponse {
-  counts: MasterDataCounts;
-  dataSource?: string;
+interface EnhancedAdminError extends Error {
+  status?: number;
+  code?: string;
+  response?: unknown;
 }
 
 export interface AdminStats {
@@ -94,7 +95,7 @@ export interface AdminStats {
  * Ensures same-origin credentials dispatch, eliminates CORS issues, and guarantees
  * truthful, human-readable error propagation instead of generic 404s.
  */
-export const adminApi = axios.create({
+const adminApi = axios.create({
   baseURL: "/api/admin",
   timeout: 15000,
   withCredentials: true,
@@ -130,10 +131,10 @@ adminApi.interceptors.response.use(
       }
     }
 
-    const enhancedError = new Error(friendlyMessage);
-    (enhancedError as any).status = status;
-    (enhancedError as any).code = data?.code;
-    (enhancedError as any).response = error.response;
+    const enhancedError: EnhancedAdminError = new Error(friendlyMessage);
+    enhancedError.status = status;
+    enhancedError.code = data?.code;
+    enhancedError.response = error.response;
     return Promise.reject(enhancedError);
   }
 );

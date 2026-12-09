@@ -19,33 +19,55 @@ export const ADMIN_SESSION_DURATION_MS = 8 * 60 * 60 * 1000; // 8 hours
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
-function getSecretKeyString(): string {
-  return (
-    process.env.ADMIN_SESSION_SECRET ||
-    process.env.ADMIN_DEV_PASSWORD ||
-    "ricoz-mfg-admin-private-dev-session-secret-key-2026"
-  );
+function getSecretKeyString(): string | null {
+  const configured = process.env.ADMIN_SESSION_SECRET?.trim();
+  if (configured) {
+    return configured;
+  }
+  if (process.env.NODE_ENV === "production") {
+    return null;
+  }
+  return process.env.ADMIN_DEV_PASSWORD?.trim() || "ricoz-local-dev-session-secret";
 }
 
 /**
  * Checks whether temporary development admin login is permitted.
- * Fails closed in production unless explicitly enabled via ADMIN_DEV_ENABLED="true".
+ * Fails closed in production unless explicitly enabled via ADMIN_DEV_ENABLED="true"
+ * alongside configured ADMIN_DEV_EMAIL, ADMIN_DEV_PASSWORD, and ADMIN_SESSION_SECRET.
  */
 export function isAdminDevAuthEnabled(): boolean {
   if (process.env.ADMIN_DEV_ENABLED === "false") {
     return false;
+  }
+  if (process.env.NODE_ENV === "production") {
+    return (
+      process.env.ADMIN_DEV_ENABLED === "true" &&
+      Boolean(
+        process.env.ADMIN_DEV_EMAIL?.trim() &&
+          process.env.ADMIN_DEV_PASSWORD &&
+          process.env.ADMIN_SESSION_SECRET?.trim()
+      )
+    );
   }
   return true;
 }
 
 /**
  * Returns development admin credentials from environment.
- * Never exposes hardcoded production credentials.
+ * Fails closed in production when environment credentials are omitted.
  */
-export function getAdminDevCredentials() {
+export function getAdminDevCredentials(): { email: string; password: string } | null {
+  const envEmail = process.env.ADMIN_DEV_EMAIL?.trim().toLowerCase();
+  const envPassword = process.env.ADMIN_DEV_PASSWORD;
+
+  if (process.env.NODE_ENV === "production") {
+    if (!envEmail || !envPassword) return null;
+    return { email: envEmail, password: envPassword };
+  }
+
   return {
-    email: (process.env.ADMIN_DEV_EMAIL || "admin@ricoz.mfg").trim().toLowerCase(),
-    password: process.env.ADMIN_DEV_PASSWORD || "Admin#Ricoz2026!",
+    email: envEmail || "admin@ricoz.mfg",
+    password: envPassword || "Admin#Ricoz2026!",
   };
 }
 
@@ -92,9 +114,14 @@ export async function createAdminSessionToken(
     exp: now + ADMIN_SESSION_DURATION_MS,
   };
 
+  const secret = getSecretKeyString();
+  if (!secret) {
+    throw new Error("ADMIN_SESSION_SECRET is not configured in this environment.");
+  }
+
   const payloadJson = JSON.stringify(payload);
   const payloadB64 = toBase64Url(textEncoder.encode(payloadJson));
-  const key = await getHmacCryptoKey(getSecretKeyString());
+  const key = await getHmacCryptoKey(secret);
   const signatureBuffer = await crypto.subtle.sign(
     "HMAC",
     key,
@@ -120,8 +147,11 @@ export async function verifyAdminSessionToken(
   const [payloadB64, sigB64] = parts;
   if (!payloadB64 || !sigB64) return null;
 
+  const secret = getSecretKeyString();
+  if (!secret) return null;
+
   try {
-    const key = await getHmacCryptoKey(getSecretKeyString());
+    const key = await getHmacCryptoKey(secret);
     const sigBytes = fromBase64Url(sigB64) as unknown as BufferSource;
     const isValid = await crypto.subtle.verify(
       "HMAC",
@@ -133,17 +163,14 @@ export async function verifyAdminSessionToken(
     if (!isValid) return null;
 
     const payloadJson = textDecoder.decode(fromBase64Url(payloadB64));
-    const payload = JSON.parse(payloadJson) as AdminSessionPayload;
-
-    if (!payload || payload.role !== "admin" || !payload.exp) {
+    const parsed = JSON.parse(payloadJson) as AdminSessionPayload;
+    if (!parsed || parsed.role !== "admin" || typeof parsed.email !== "string") {
       return null;
     }
-
-    if (payload.exp < Date.now()) {
+    if (typeof parsed.exp !== "number" || Date.now() > parsed.exp) {
       return null;
     }
-
-    return payload;
+    return parsed;
   } catch {
     return null;
   }

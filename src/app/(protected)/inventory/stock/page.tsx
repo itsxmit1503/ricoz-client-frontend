@@ -1,6 +1,6 @@
 "use client";
 
-import { Boxes, PackageOpen, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import InventoryForm, { emptyInventoryForm, inventoryToForm } from "@/components/inventory/InventoryForm";

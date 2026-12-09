@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Pencil, Plus, RefreshCw, Search, ShoppingCart, Trash2 } from "lucide-react";
+import { ChevronRight, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import PurchaseOrderForm, {

@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { KeyRound, Lock, Mail, ShieldAlert, Sparkles } from "lucide-react";
+import { KeyRound, Lock, Mail, ShieldAlert } from "lucide-react";
 import { SignIn } from "@clerk/nextjs";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 
 export default function AdminLoginForm() {
   const [tab, setTab] = useState<"direct" | "sso">("direct");
-  const [email, setEmail] = useState("admin@ricoz.mfg");
-  const [password, setPassword] = useState("Admin#Ricoz2026!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -116,20 +116,6 @@ export default function AdminLoginForm() {
               </Button>
             </div>
           </form>
-
-          <div className="mt-5 border-t border-slate-800/80 pt-4 text-center">
-            <button
-              type="button"
-              onClick={() => {
-                setEmail("admin@ricoz.mfg");
-                setPassword("Admin#Ricoz2026!");
-              }}
-              className="inline-flex items-center gap-1.5 text-xs text-purple-400 hover:text-purple-300 font-medium transition"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Fill Default Dev Admin Credentials</span>
-            </button>
-          </div>
         </div>
       ) : (
         <div className="flex justify-center">

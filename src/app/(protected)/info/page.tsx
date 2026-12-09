@@ -6,12 +6,10 @@ import {
   Code2,
   Cpu,
   Factory,
-  FileText,
   Info,
   LayoutDashboard,
   Layers,
   ShieldCheck,
-  Wrench,
 } from "lucide-react";
 import Link from "next/link";
 

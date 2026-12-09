@@ -34,7 +34,7 @@ export interface AuditLogRecord {
   outcome: "SUCCESS" | "FAILURE" | "WARNING";
   ipAddress?: string;
   details?: string;
-  metadata?: any;
+  metadata?: Record<string, unknown>;
   createdAt: string;
 }
 
@@ -97,13 +97,13 @@ const defaultUsers: AdminUserRecord[] = [
   {
     _id: "usr_ext_06",
     id: "usr_ext_06",
-    username: "bhavishya",
-    name: "Bhavishya",
-    email: "bhavishyarizzz@gmail.com",
+    username: "kiran.rao",
+    name: "Kiran Rao",
+    email: "kiran.r@ricoz.mfg",
     role: "operator",
     isActive: true,
     isemailVerified: true,
-    createdAt: new Date().toISOString(),
+    createdAt: new Date(Date.now() - 2 * 86400000).toISOString(),
   },
 ];
 

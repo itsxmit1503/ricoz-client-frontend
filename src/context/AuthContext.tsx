@@ -34,12 +34,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Load / create the backend profile once Clerk says we are signed in
   useEffect(() => {
-    if (!isSignedIn) {
-      setUser(null);
-      setProfileLoading(false);
-      return;
-    }
     let active = true;
+    if (!isSignedIn) {
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setUser(null);
+        setProfileLoading(false);
+      });
+      return () => {
+        active = false;
+      };
+    }
     api
       .get<{ user: User }>("/user/me")
       .then((r) => active && setUser(r.data.user))

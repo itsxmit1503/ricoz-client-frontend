@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, FileText, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import toast from "react-hot-toast";
