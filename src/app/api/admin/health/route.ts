@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   BACKEND_URL,
+  buildVerifiedBackendHeaders,
   getAdminBackendSecret,
   resolveVerifiedAdminActor,
 } from "@/lib/adminBackendProxy";
@@ -31,10 +32,10 @@ export async function GET() {
     // Also inspect backend database readiness
     let databaseStatus = "UNKNOWN";
     let dataSource = "store";
-    if (adminSecret) {
+    if (adminSecret || actor.clerkUserId) {
       try {
         const statsRes = await fetch(`${baseUrl}/admin/stats`, {
-          headers: { "x-admin-key": adminSecret },
+          headers: buildVerifiedBackendHeaders(actor, adminSecret),
           cache: "no-store",
         });
         if (statsRes.ok) {

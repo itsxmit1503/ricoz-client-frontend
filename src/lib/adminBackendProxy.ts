@@ -27,6 +27,8 @@ export interface VerifiedAdminActor {
   actorEmail: string;
   role: string;
   name?: string;
+  clerkUserId?: string;
+  bearerToken?: string;
   createdAt?: number;
   expiresAt?: number;
 }
@@ -64,6 +66,7 @@ export async function resolveVerifiedAdminActor(): Promise<VerifiedAdminActor> {
       const name = `${user?.firstName || ""} ${user?.lastName || ""}`.trim() || undefined;
       const publicRole =
         typeof user?.publicMetadata?.role === "string" ? user.publicMetadata.role : null;
+      const bearerToken = (await clerkAuth.getToken().catch(() => null)) || undefined;
 
       if (publicRole === "admin") {
         return {
@@ -72,12 +75,13 @@ export async function resolveVerifiedAdminActor(): Promise<VerifiedAdminActor> {
           actorEmail: primaryEmail,
           role: "admin",
           name,
+          clerkUserId: clerkAuth.userId,
+          bearerToken,
         };
       }
 
       let backendRole: string | null = null;
       try {
-        const bearerToken = await clerkAuth.getToken();
         if (bearerToken) {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), 3500);
@@ -107,6 +111,8 @@ export async function resolveVerifiedAdminActor(): Promise<VerifiedAdminActor> {
         actorEmail: primaryEmail,
         role: verifiedRole,
         name,
+        clerkUserId: clerkAuth.userId,
+        bearerToken,
       };
     }
   } catch {
@@ -253,6 +259,31 @@ function handleStandbyFallback(opts: ProxyOptions, actorEmail: string): NextResp
  * and proxies the request to the Ricoz MFG backend.
  * Falls back gracefully to resilient standby memory store if backend returns 404/5xx or is unreachable in dev.
  */
+export function buildVerifiedBackendHeaders(
+  actor: VerifiedAdminActor,
+  adminSecret: string | null = getAdminBackendSecret()
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "x-actor-email": actor.actorEmail || "admin@ricoz.mfg",
+  };
+  if (adminSecret) {
+    headers["x-admin-key"] = adminSecret;
+  }
+  if (actor.clerkUserId) {
+    headers["x-user-id"] = actor.clerkUserId;
+    headers["x-user-email"] = actor.actorEmail;
+    headers["x-user-role"] = "admin";
+    if (actor.name) {
+      headers["x-user-name"] = actor.name;
+    }
+  }
+  if (actor.bearerToken) {
+    headers.Authorization = `Bearer ${actor.bearerToken}`;
+  }
+  return headers;
+}
+
 export async function proxyAdminRequest(opts: ProxyOptions): Promise<NextResponse> {
   // 1. Session & Role verification
   const actor = await resolveVerifiedAdminActor();
@@ -281,7 +312,7 @@ export async function proxyAdminRequest(opts: ProxyOptions): Promise<NextRespons
 
   const actorEmail = actor.actorEmail || "admin@ricoz.mfg";
   const adminSecret = getAdminBackendSecret();
-  if (!adminSecret) {
+  if (!adminSecret && !actor.clerkUserId) {
     return NextResponse.json(
       {
         success: false,
@@ -291,6 +322,9 @@ export async function proxyAdminRequest(opts: ProxyOptions): Promise<NextRespons
       { status: 503 }
     );
   }
+
+  // Build verified outbound headers (supports Clerk SSO admins without requiring ADMIN_SESSION_SECRET on frontend host)
+  const headers = buildVerifiedBackendHeaders(actor, adminSecret);
 
   // 2. Build target URL
   let targetUrl = `${BACKEND_URL.replace(/\/+$/, "")}${opts.path.startsWith("/") ? opts.path : `/${opts.path}`}`;
@@ -311,11 +345,7 @@ export async function proxyAdminRequest(opts: ProxyOptions): Promise<NextRespons
   try {
     const fetchOptions: RequestInit = {
       method: opts.method || "GET",
-      headers: {
-        "Content-Type": "application/json",
-        "x-admin-key": adminSecret,
-        "x-actor-email": actorEmail,
-      },
+      headers,
       cache: "no-store",
     };
 
